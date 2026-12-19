@@ -45,6 +45,9 @@
     aria('.next',local('Next illustration','Ilustrasi berikutnya'));
     aria('figure',local('Conceptual illustrations','Ilustrasi konseptual'));
     aria('.filters',local('Filter publications','Filter publikasi'));
+    aria('#query',local('Search publications','Cari publikasi'));
+    query.placeholder=local('Title, author or year','Judul, penulis, atau tahun');
+    applySearch();
     aria('nav',local('Main','Utama'));
     aria('.mode',local('Dark mode','Mode gelap'));
     document.title = 'Hilmil Pradana — '+local('Computer Vision & Machine Learning','Visi Komputer dan Pembelajaran Mesin');
@@ -78,12 +81,35 @@
     });
   }
   window.addEventListener('scroll',current,{passive:true});window.addEventListener('resize',current);
-  function filter(key){
-    all('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===key));
-    all('.paper').forEach(p=>p.hidden=key!=='all'&&!p.dataset.topics.split(' ').includes(key));
+  const query = one('#query');
+  const matches = one('#matches');
+  const normalize = value=>value.toLowerCase().normalize('NFKC').replace(/[.\s,–—-]+/g,' ').trim();
+  const papers = all('.paper').map(p=>({
+    p, topics:p.dataset.topics.split(' '),
+    text:normalize([...p.querySelectorAll('time,.venue,h3,.authors')].map(el=>el.textContent).join(' '))
+  }));
+  let topic = 'all';
+  function applySearch(){
+    const words=normalize(query.value).split(' ').filter(Boolean);
+    let count=0;
+    for(const {p,topics,text} of papers){
+      p.hidden=(topic!=='all'&&!topics.includes(topic)) || !words.every(w=>text.includes(w));
+      if(!p.hidden)count++;
+    }
+    matches.textContent = count===papers.length ? '' : count===0 ?
+      local('No results. Try another search or select All.','Tidak ada hasil. Ubah pencarian atau pilih Semua.') :
+      local('Showing '+count+' of '+papers.length+' entries','Menampilkan '+count+' dari '+papers.length+' entri');
     current();
   }
+  function filter(key){
+    topic=key;
+    query.value='';
+    all('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===key));
+    applySearch();
+  }
+  query.addEventListener('input',applySearch);
   all('[data-filter]').forEach(b=>b.onclick=()=>filter(b.dataset.filter));
+  one('nav a[href="#publications"]').addEventListener('click',()=>filter('all'));
   all('.cite').forEach(b=>b.onclick=()=>{
     const box=document.getElementById(b.getAttribute('aria-controls'));
     box.hidden=!box.hidden;b.setAttribute('aria-expanded',!box.hidden);
@@ -102,7 +128,7 @@
   });
   one('#year').textContent=new Date().getFullYear();
   theme(store('theme')==='dark');
-  filter('featured');
+  filter('all');
   setLanguage(store('lang'));
   window.addEventListener('load',current);
 })();
