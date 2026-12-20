@@ -87,6 +87,15 @@ main > section ~ section { margin-top: 2.9rem }
 }
 .section-head { align-items: baseline; gap: .65rem }
 .section-head > a { font-size: .89rem }
+.source-note { margin-top: .7rem; font-size: .9rem; color: var(--quiet) }
+.cited { white-space: nowrap }
+.rank-year { display: none }
+#ranked { margin-block-start: 1.45rem }
+#ranked .rank-year { display: inline }
+.preview[href="supply-chain.jpg"] img, .preview[href="neurons.jpg"] img {
+  max-height: 152px;
+  object-fit: contain;
+}
 .highlight {
   display: grid;
   grid-template-columns: 195px minmax(0,1fr);
@@ -170,7 +179,9 @@ footer { margin-block: 2.8rem 1.7rem; border-top: 1px solid var(--line); padding
   .profiles { gap: .46rem 1.1rem }
   .profiles a:not(:last-child)::after { display: none }
   main > section ~ section { margin-top: 2.1rem }
+  .section-head { flex-wrap: wrap; gap: .35rem }
   .section-head > a { font-size: .84rem }
+  .preview[href="supply-chain.jpg"] img, .preview[href="neurons.jpg"] img { max-height: 220px }
   .highlight { display: block; margin-top: 1.25rem }
   .preview { width: min(100%, 330px); margin: 0 auto .9rem }
   .highlight + .highlight { margin-top: 1.9rem }

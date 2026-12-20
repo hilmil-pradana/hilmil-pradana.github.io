@@ -39,7 +39,22 @@
     });
     return { group, papers };
   });
+  // Use the same paper nodes for citation order and the full year-by-year list.
+  const ranked = $('#ranked');
+  const topPapers = all('.highlight[data-paper]').map(item => {
+    const article = document.getElementById(item.dataset.paper);
+    const originalPlace = document.createComment(article.id);
+    article.before(originalPlace);
+    return { article, originalPlace };
+  });
   function search() {
+    const selected = topic.value === 'featured';
+    if (selected && ranked.hidden) {
+      ranked.append(...topPapers.map(p => p.article));
+    } else if (!selected && !ranked.hidden) {
+      for (const { article, originalPlace } of topPapers) originalPlace.after(article);
+    }
+    ranked.hidden = !selected;
     const words = normalize(query.value).split(' ').filter(Boolean);
     let count = 0;
     for (const { group, papers } of groups) {
@@ -49,7 +64,7 @@
           !words.every(word => index.includes(word));
         if (!article.hidden) count++;
       }
-      group.hidden = count === previous;
+      group.hidden = selected || count === previous;
     }
     reset.hidden = topic.value === 'all' && !query.value;
     $('#matches').textContent = reset.hidden ? '' : count === 0
