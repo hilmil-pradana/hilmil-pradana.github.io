@@ -1,134 +1,164 @@
 (() => {
-  const one = s => document.querySelector(s);
-  const all = s => [...document.querySelectorAll(s)];
+  const $ = selector => document.querySelector(selector);
+  const all = selector => Array.from(document.querySelectorAll(selector));
   const root = document.documentElement;
-  const store = (key,value) => {
+  const mode = $('#mode');
+  const dialog = $('dialog');
+  const query = $('#query');
+  const topic = $('#topic');
+  const reset = $('#reset');
+  const strings = all('[data-id]').map(el => [el, el.textContent, el.dataset.id]);
+  const figures = all('.preview img').map(img => [img, img.alt, img.dataset.altId]);
+  const t = (en, id) => root.lang === 'id' ? id : en;
+
+  function preference(key, value) {
     try {
-      if(value===undefined) return localStorage.getItem(key);
-      localStorage.setItem(key,value);
-    } catch { /* The interface still works without persistent storage. */ }
-  };
-  const figures = [
-    ['Feature space','Ruang fitur'],
-    ['Neuron tracing','Pelacakan neuron'],
-    ['Motion tracking','Pelacakan gerak']
-  ];
-  let fig = 0;
-  let lang = 'en';
-  const local = (english,indonesian) => lang==='id' ? indonesian : english;
-  const menu=one('.menu'), nav=one('nav'), mode=one('.mode');
-  const aria = (s,label) => one(s).setAttribute('aria-label',label);
-  const figure = one('figure');
-  function showFigure(step=0) {
-    fig=(fig+step+figures.length)%figures.length;
-    one('.figno').textContent = local('Fig. ','Gbr. ')+String(fig+1).padStart(2,'0');
-    one('.figname').textContent = local(...figures[fig]);
-    window.renderDiagram?.(fig);
+      if (value === undefined) return localStorage.getItem(key);
+      localStorage.setItem(key, value);
+    } catch { /* Settings still work in a private browsing session. */ }
   }
-  one('.next').onclick=()=>showFigure(1);
-  one('.prev').onclick=()=>showFigure(-1);
-  let start;
-  figure.addEventListener('touchstart',e=>{start=e.touches[0]}, {passive:true});
-  figure.addEventListener('touchend',e=>{
-    if(!start)return;
-    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
-    if(Math.abs(dx)>45 && Math.abs(dx)>2*Math.abs(dy))showFigure(dx>0?-1:1);
-    start=null;
-  }, {passive:true});
-  const strings=all('[data-id]').map(el=>[el,el.textContent,el.dataset.id]);
-  function setLanguage(code) {
-    lang=code==='id'?'id':'en';
-    root.lang=lang;
-    strings.forEach(([el,en,id])=>{el.textContent=local(en,id)});
-    all('.language button').forEach(b=>b.setAttribute('aria-pressed',b.lang===lang));
-    aria('.prev',local('Previous illustration','Ilustrasi sebelumnya'));
-    aria('.next',local('Next illustration','Ilustrasi berikutnya'));
-    aria('figure',local('Conceptual illustrations','Ilustrasi konseptual'));
-    aria('.filters',local('Filter publications','Filter publikasi'));
-    aria('#query',local('Search publications','Cari publikasi'));
-    query.placeholder=local('Title, author or year','Judul, penulis, atau tahun');
-    applySearch();
-    aria('nav',local('Main','Utama'));
-    aria('.mode',local('Dark mode','Mode gelap'));
-    document.title = 'Hilmil Pradana — '+local('Computer Vision & Machine Learning','Visi Komputer dan Pembelajaran Mesin');
-    showFigure();
+
+  function setTheme(dark) {
+    root.classList.toggle('dark', dark);
+    mode.setAttribute('aria-pressed', String(dark));
+    $('meta[name="theme-color"]').content = dark ? '#17191c' : '#ffffff';
   }
-  all('.language button').forEach(b=>b.onclick=()=>{
-    store('lang',b.lang);setLanguage(b.lang);
+
+  const normalize = str => str.normalize('NFKC').toLowerCase()
+    .replace(/[.,:–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const groups = all('.group').map(group => {
+    const year = group.querySelector('.year').textContent;
+    const papers = Array.from(group.querySelectorAll('.paper'), article => {
+      const metadata = Array.from(article.querySelectorAll('h3, .authors, .venue'), el => el.textContent);
+      const url = article.querySelector('h3 a').href;
+      return {
+        article,
+        topics: article.dataset.topics.split(' '),
+        index: normalize([year, year === 'Undated' ? 'tanpa tahun' : '', ...metadata, url].join(' '))
+      };
+    });
+    return { group, papers };
   });
-  function theme(dark){
-    root.classList.toggle('dark',dark);mode.setAttribute('aria-pressed',dark);
-    one('meta[name="theme-color"]').content=dark?'#101e1e':'#fafaf6';
+  function search() {
+    const words = normalize(query.value).split(' ').filter(Boolean);
+    let count = 0;
+    for (const { group, papers } of groups) {
+      const previous = count;
+      for (const { article, topics, index } of papers) {
+        article.hidden = !(topic.value === 'all' || topics.includes(topic.value)) ||
+          !words.every(word => index.includes(word));
+        if (!article.hidden) count++;
+      }
+      group.hidden = count === previous;
+    }
+    reset.hidden = topic.value === 'all' && !query.value;
+    $('#matches').textContent = reset.hidden ? '' : count === 0
+      ? t('No matches. Try another search or reset the filters.', 'Tidak ada hasil. Ubah kata kunci atau atur ulang filter.')
+      : t(count + (count === 1 ? ' result' : ' results'), count + ' hasil');
   }
-  mode.onclick=()=>{
-    theme(!root.classList.contains('dark'));
-    store('theme',root.classList.contains('dark')?'dark':'light');showFigure();
-  };
-  function menuState(open){
-    menu.setAttribute('aria-expanded',open);nav.classList.toggle('open',open);
+
+  function setLanguage(lang) {
+    root.lang = lang === 'id' ? 'id' : 'en';
+    document.title = 'Hilmil Pradana — ' + t('Computer Vision & Machine Learning', 'Visi Komputer dan Pembelajaran Mesin');
+    for (const [el, en, id] of strings) el.textContent = t(en, id);
+    for (const [img, en, id] of figures) {
+      img.alt = t(en, id);
+      img.parentElement.setAttribute('aria-label', t('Enlarge image of ', 'Perbesar gambar ') + img.alt);
+    }
+    for (const btn of all('.preferences [lang]')) btn.setAttribute('aria-pressed', String(btn.lang === root.lang));
+    $('nav').setAttribute('aria-label', t('Main', 'Utama'));
+    mode.setAttribute('aria-label', t('Dark mode', 'Mode gelap'));
+    query.placeholder = t('Search by title, author, venue or year', 'Cari judul, penulis, jurnal, atau tahun');
+    query.setAttribute('aria-label', t('Search publications', 'Cari publikasi'));
+    topic.setAttribute('aria-label', t('Filter publications', 'Filter publikasi'));
+    $('dialog button').setAttribute('aria-label', t('Close', 'Tutup'));
+    search();
   }
-  menu.onclick=()=>menuState(!nav.classList.contains('open'));
-  document.addEventListener('click',e=>{if(!e.target.closest('.menu'))menuState(false)});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){menuState(false);menu.focus()}});
-  document.addEventListener('focusin',e=>{if(!e.target.closest('header'))menuState(false)});
-  const sections=all('main section'),anchors=all('nav a');
-  function current(){
-    let active=sections.filter(s=>s.getBoundingClientRect().top<Math.min(160,innerHeight*.35)).pop() || sections[0];
-    if(Math.ceil(scrollY+innerHeight)>=root.scrollHeight-2)active=sections[sections.length-1];
-    anchors.forEach(a=>{
-      if(a.hash==='#'+active.id)a.setAttribute('aria-current','location');
-      else a.removeAttribute('aria-current');
+
+  mode.addEventListener('click', () => {
+    const dark = !root.classList.contains('dark');
+    setTheme(dark);
+    preference('theme', dark ? 'dark' : 'light');
+  });
+  for (const btn of all('.preferences [lang]')) {
+    btn.addEventListener('click', () => {
+      preference('lang', btn.lang);
+      setLanguage(btn.lang);
     });
   }
-  window.addEventListener('scroll',current,{passive:true});window.addEventListener('resize',current);
-  const query = one('#query');
-  const matches = one('#matches');
-  const normalize = value=>value.toLowerCase().normalize('NFKC').replace(/[.\s,–—-]+/g,' ').trim();
-  const papers = all('.paper').map(p=>({
-    p, topics:p.dataset.topics.split(' '),
-    text:normalize([...p.querySelectorAll('time,.venue,h3,.authors')].map(el=>el.textContent).join(' '))
-  }));
-  let topic = 'all';
-  function applySearch(){
-    const words=normalize(query.value).split(' ').filter(Boolean);
-    let count=0;
-    for(const {p,topics,text} of papers){
-      p.hidden=(topic!=='all'&&!topics.includes(topic)) || !words.every(w=>text.includes(w));
-      if(!p.hidden)count++;
-    }
-    matches.textContent = count===papers.length ? '' : count===0 ?
-      local('No results. Try another search or select All.','Tidak ada hasil. Ubah pencarian atau pilih Semua.') :
-      local('Showing '+count+' of '+papers.length+' entries','Menampilkan '+count+' dari '+papers.length+' entri');
-    current();
+
+  // Native links still open the figure file when JavaScript is unavailable.
+  for (const [img] of figures) {
+    const link = img.parentElement;
+    link.addEventListener('click', e => {
+      if (!dialog.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const full = $('dialog img');
+      full.src = img.src;
+      full.alt = img.alt;
+      const caption = $('#caption');
+      caption.textContent = img.alt;
+      const credit = document.createElement('div');
+      credit.append(document.getElementById(link.dataset.credit).content.cloneNode(true));
+      credit.querySelectorAll('[data-id]').forEach(el => el.textContent = t(el.textContent, el.dataset.id));
+      caption.append(credit);
+      dialog.showModal();
+    });
   }
-  function filter(key){
-    topic=key;
-    query.value='';
-    all('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===key));
-    applySearch();
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog) dialog.close();
+  });
+
+  function clearSearch() {
+    query.value = '';
+    topic.value = 'all';
+    search();
   }
-  query.addEventListener('input',applySearch);
-  all('[data-filter]').forEach(b=>b.onclick=()=>filter(b.dataset.filter));
-  one('nav a[href="#publications"]').addEventListener('click',()=>filter('all'));
-  all('.cite').forEach(b=>b.onclick=()=>{
-    const box=document.getElementById(b.getAttribute('aria-controls'));
-    box.hidden=!box.hidden;b.setAttribute('aria-expanded',!box.hidden);
-  });
-  all('.copy').forEach(b=>b.onclick=async()=>{
-    const pre=b.nextElementSibling,caption=b.querySelector('span');
-    try{
-      await navigator.clipboard.writeText(pre.textContent);
-      caption.textContent=local('Copied','Tersalin');
-    }catch{
-      const range=document.createRange();range.selectNodeContents(pre);
-      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-      caption.textContent=local('Text selected. Press Ctrl or ⌘ + C','Teks dipilih. Tekan Ctrl atau ⌘ + C');
+  reset.addEventListener('click', () => { clearSearch(); query.focus(); });
+  query.addEventListener('input', search);
+  topic.addEventListener('change', search);
+  all('a[href="#publications"]').forEach(a => a.addEventListener('click', clearSearch));
+  function revealLinkedPaper() {
+    const article = document.getElementById(location.hash.slice(1));
+    if (article?.matches('.paper[hidden]')) {
+      clearSearch();
+      article.scrollIntoView();
     }
-    setTimeout(()=>caption.textContent=local('Copy citation','Salin sitasi'),2600);
-  });
-  one('#year').textContent=new Date().getFullYear();
-  theme(store('theme')==='dark');
-  filter('all');
-  setLanguage(store('lang'));
-  window.addEventListener('load',current);
+  }
+  window.addEventListener('hashchange', revealLinkedPaper);
+  window.addEventListener('pageshow', () => { search(); revealLinkedPaper(); });
+
+  for (const btn of all('.resources button')) {
+    const target = document.getElementById(btn.getAttribute('aria-controls'));
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+      target.hidden = !target.hidden;
+      btn.setAttribute('aria-expanded', String(!target.hidden));
+    });
+  }
+  for (const btn of all('.copy')) {
+    const label = btn.querySelector('span');
+    const text = btn.nextElementSibling;
+    let timer;
+    btn.addEventListener('click', async () => {
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(text.textContent);
+        label.textContent = t('Copied', 'Tersalin');
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        label.textContent = t('Selected. Press Ctrl or ⌘ + C', 'Teks dipilih. Tekan Ctrl atau ⌘ + C');
+      }
+      timer = setTimeout(() => label.textContent = t('Copy citation', 'Salin sitasi'), 2500);
+    });
+  }
+  $('#year').textContent = new Date().getFullYear();
+  setTheme(preference('theme') === 'dark');
+  setLanguage(preference('lang'));
+  $('.preferences').hidden = false;
+  $('.controls').hidden = false;
 })();
