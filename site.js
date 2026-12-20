@@ -63,12 +63,12 @@
     for (const [el, en, id] of strings) el.textContent = t(en, id);
     for (const [img, en, id] of figures) {
       img.alt = t(en, id);
-      img.parentElement.setAttribute('aria-label', t('Enlarge image of ', 'Perbesar gambar ') + img.alt);
+      img.parentElement.setAttribute('aria-label', t('Enlarge figure. ', 'Perbesar gambar. ') + img.alt);
     }
     for (const btn of all('.preferences [lang]')) btn.setAttribute('aria-pressed', String(btn.lang === root.lang));
     $('nav').setAttribute('aria-label', t('Main', 'Utama'));
     mode.setAttribute('aria-label', t('Dark mode', 'Mode gelap'));
-    query.placeholder = t('Search by title, author, venue or year', 'Cari judul, penulis, jurnal, atau tahun');
+    query.placeholder = t('Title, author, venue or year', 'Judul, penulis, jurnal, atau tahun');
     query.setAttribute('aria-label', t('Search publications', 'Cari publikasi'));
     topic.setAttribute('aria-label', t('Filter publications', 'Filter publikasi'));
     $('dialog button').setAttribute('aria-label', t('Close', 'Tutup'));
